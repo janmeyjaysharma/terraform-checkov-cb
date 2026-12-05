@@ -1,0 +1,32 @@
+name: Checkov Terraform Scan (json report)
+on: [push, workflow_dispatch]
+
+jobs:
+  checkov:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+
+      - name: Install Checkov 2.1.97
+        run: pip install checkov==2.1.97 "packaging<22"
+
+      - name: Run Checkov (JSON report)
+        run: |
+          checkov -d . --framework terraform -o json > results.json || true
+          python -m json.tool results.json > /dev/null && echo "valid JSON"
+          ls -la results.json
+
+      - name: Send report to challenge listener
+        run: |
+          curl -sS -X POST -H "Content-Type: application/json" \
+            -d @results.json http://35.219.132.18:8880/callback
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checkov-report
+          path: results.json
